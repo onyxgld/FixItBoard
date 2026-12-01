@@ -10,7 +10,10 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
+import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.SetOptions;
@@ -105,8 +108,22 @@ public class AdminLoginActivity extends AppCompatActivity {
                 })
                 .addOnFailureListener(e -> {
                     resetLoginButton();
-                    Toast.makeText(this, "Admin login failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, getReadableAuthError(e), Toast.LENGTH_LONG).show();
                 });
+    }
+
+    private String getReadableAuthError(Exception e) {
+        if (e instanceof FirebaseNetworkException) {
+            return "No internet connection. Please check your network.";
+        }
+        if (e instanceof FirebaseAuthInvalidUserException || e instanceof FirebaseAuthInvalidCredentialsException) {
+            return "Incorrect username or password";
+        }
+        String msg = e.getMessage() != null ? e.getMessage().toLowerCase() : "";
+        if (msg.contains("credential") || msg.contains("password") || msg.contains("no user record") || msg.contains("invalid")) {
+            return "Incorrect username or password";
+        }
+        return "Admin login failed. Please try again.";
     }
 
     private void ensureAdminProfileDoc(FirebaseUser user, String email) {

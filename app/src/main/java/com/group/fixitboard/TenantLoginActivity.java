@@ -23,7 +23,10 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
+import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.UserProfileChangeRequest;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -200,7 +203,7 @@ public class TenantLoginActivity extends AppCompatActivity {
                     .addOnFailureListener(e -> {
                         btnSubmitAuth.setEnabled(true);
                         btnSubmitAuth.setText("Log In");
-                        Toast.makeText(this, "Login failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, getReadableAuthError(e), Toast.LENGTH_LONG).show();
                     });
         } else {
             btnSubmitAuth.setText("Creating account...");
@@ -233,6 +236,20 @@ public class TenantLoginActivity extends AppCompatActivity {
                         Toast.makeText(this, "Registration failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     });
         }
+    }
+
+    private String getReadableAuthError(Exception e) {
+        if (e instanceof FirebaseNetworkException) {
+            return "No internet connection. Please check your network.";
+        }
+        if (e instanceof FirebaseAuthInvalidUserException || e instanceof FirebaseAuthInvalidCredentialsException) {
+            return "Incorrect username or password";
+        }
+        String msg = e.getMessage() != null ? e.getMessage().toLowerCase() : "";
+        if (msg.contains("credential") || msg.contains("password") || msg.contains("no user record") || msg.contains("invalid")) {
+            return "Incorrect username or password";
+        }
+        return "Login failed. Please try again.";
     }
 
     private void showRegistrationSuccessView(String fullName, String email, String unit) {
