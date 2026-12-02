@@ -27,6 +27,7 @@ public class AdminProfileActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ThemeHelper.applySavedTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_admin_profile);
 
@@ -53,25 +54,22 @@ public class AdminProfileActivity extends AppCompatActivity {
         LinearLayout navHistory = findViewById(R.id.navHistory);
         LinearLayout navProfile = findViewById(R.id.navProfile);
 
-        navHome.setOnClickListener(v -> {
-            startActivity(new Intent(this, AdminDashboardActivity.class));
-            finish();
-        });
-
-        navRequests.setOnClickListener(v -> {
-            startActivity(new Intent(this, AdminDashboardActivity.class));
-            finish();
-        });
-
-        navHistory.setOnClickListener(v -> {
-            startActivity(new Intent(this, AdminDashboardActivity.class));
-            finish();
-        });
+        navHome.setOnClickListener(v -> openAdminTab("All"));
+        navRequests.setOnClickListener(v -> openAdminTab("Pending"));
+        navHistory.setOnClickListener(v -> openAdminTab("Completed"));
 
         navProfile.setOnClickListener(v ->
                 Toast.makeText(this, "You are on Admin Profile", Toast.LENGTH_SHORT).show());
 
         loadAdminProfile();
+    }
+
+    private void openAdminTab(String filter) {
+        Intent intent = new Intent(this, AdminDashboardActivity.class);
+        intent.putExtra("INITIAL_FILTER", filter);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(intent);
+        finish();
     }
 
     private void loadAdminProfile() {

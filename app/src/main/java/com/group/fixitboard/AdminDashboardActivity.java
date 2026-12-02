@@ -1,12 +1,15 @@
 package com.group.fixitboard;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
@@ -49,6 +52,7 @@ public class AdminDashboardActivity extends AppCompatActivity {
     }
 
     private LinearLayout containerAdminRequests;
+    private LinearLayout navHome, navRequests, navHistory, navProfile;
     private CardView announcementBannerCard;
     private TextView tabAll, tabPending, tabInProgress, tabDone;
     private TextView tvCountPending, tvCountInProgress, tvCountCompleted;
@@ -69,6 +73,11 @@ public class AdminDashboardActivity extends AppCompatActivity {
 
         db = FirebaseFirestore.getInstance();
 
+        String initialFilter = getIntent().getStringExtra("INITIAL_FILTER");
+        if (initialFilter != null && !initialFilter.trim().isEmpty()) {
+            currentFilter = initialFilter;
+        }
+
         ImageButton btnLogout = findViewById(R.id.btnAdminLogout);
         containerAdminRequests = findViewById(R.id.containerAdminRequests);
         tabAll = findViewById(R.id.tabAdminAll);
@@ -84,7 +93,7 @@ public class AdminDashboardActivity extends AppCompatActivity {
         }
 
         announcementBannerCard = buildAdminAnnouncementBanner();
-        if (containerAdminRequests != null && announcementBannerCard != null) {
+        if (containerAdminRequests != null && announcementBannerCard != null && "All".equalsIgnoreCase(currentFilter)) {
             containerAdminRequests.addView(announcementBannerCard, 0);
         }
 
@@ -93,10 +102,10 @@ public class AdminDashboardActivity extends AppCompatActivity {
         if (tabInProgress != null) tabInProgress.setOnClickListener(v -> applyFilter("In Progress"));
         if (tabDone != null) tabDone.setOnClickListener(v -> applyFilter("Completed"));
 
-        LinearLayout navHome = findViewById(R.id.navHome);
-        LinearLayout navRequests = findViewById(R.id.navRequests);
-        LinearLayout navHistory = findViewById(R.id.navHistory);
-        LinearLayout navProfile = findViewById(R.id.navProfile);
+        navHome = findViewById(R.id.navHome);
+        navRequests = findViewById(R.id.navRequests);
+        navHistory = findViewById(R.id.navHistory);
+        navProfile = findViewById(R.id.navProfile);
 
         if (navHome != null) navHome.setOnClickListener(v -> applyFilter("All"));
         if (navRequests != null) navRequests.setOnClickListener(v -> applyFilter("Pending"));
@@ -106,8 +115,51 @@ public class AdminDashboardActivity extends AppCompatActivity {
                     startActivity(new Intent(AdminDashboardActivity.this, AdminProfileActivity.class)));
         }
 
+        updateBottomNavSelection(currentFilter);
         listenToAnnouncement();
         listenToRequests();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String newFilter = intent.getStringExtra("INITIAL_FILTER");
+        if (newFilter != null && !newFilter.trim().isEmpty()) {
+            applyFilter(newFilter);
+        }
+    }
+
+    private void updateBottomNavSelection(String filter) {
+        LinearLayout activeNav = navHome;
+        if ("Pending".equalsIgnoreCase(filter) || "In Progress".equalsIgnoreCase(filter)) {
+            activeNav = navRequests;
+        } else if ("Completed".equalsIgnoreCase(filter)) {
+            activeNav = navHistory;
+        }
+
+        setNavTabState(navHome, navHome == activeNav);
+        setNavTabState(navRequests, navRequests == activeNav);
+        setNavTabState(navHistory, navHistory == activeNav);
+        setNavTabState(navProfile, false);
+    }
+
+    private void setNavTabState(LinearLayout navItem, boolean isActive) {
+        if (navItem == null) return;
+        int activeColor = ContextCompat.getColor(this, R.color.navy_primary);
+        int inactiveColor = ContextCompat.getColor(this, R.color.text_gray);
+        int color = isActive ? activeColor : inactiveColor;
+
+        for (int i = 0; i < navItem.getChildCount(); i++) {
+            View child = navItem.getChildAt(i);
+            if (child instanceof ImageView) {
+                ((ImageView) child).setImageTintList(ColorStateList.valueOf(color));
+            } else if (child instanceof TextView) {
+                TextView tv = (TextView) child;
+                tv.setTextColor(color);
+                tv.setTypeface(null, isActive ? Typeface.BOLD : Typeface.NORMAL);
+            }
+        }
     }
 
     private CardView buildAdminAnnouncementBanner() {
@@ -239,21 +291,22 @@ public class AdminDashboardActivity extends AppCompatActivity {
 
     private void applyFilter(String filter) {
         currentFilter = filter;
-        updateTabStyle(tabAll, filter.equals("All"));
-        updateTabStyle(tabPending, filter.equals("Pending"));
-        updateTabStyle(tabInProgress, filter.equals("In Progress"));
-        updateTabStyle(tabDone, filter.equals("Completed"));
+        updateTabStyle(tabAll, filter.equalsIgnoreCase("All"));
+        updateTabStyle(tabPending, filter.equalsIgnoreCase("Pending"));
+        updateTabStyle(tabInProgress, filter.equalsIgnoreCase("In Progress"));
+        updateTabStyle(tabDone, filter.equalsIgnoreCase("Completed"));
+        updateBottomNavSelection(filter);
 
         if (containerAdminRequests == null) return;
         containerAdminRequests.removeAllViews();
 
-        if (announcementBannerCard != null) {
+        if ("All".equalsIgnoreCase(filter) && announcementBannerCard != null) {
             containerAdminRequests.addView(announcementBannerCard);
         }
 
         int shownCount = 0;
         for (AdminRequestItem item : adminRequests) {
-            if (filter.equals("All") || item.status.equalsIgnoreCase(filter)) {
+            if (filter.equalsIgnoreCase("All") || item.status.equalsIgnoreCase(filter)) {
                 containerAdminRequests.addView(createRequestCard(item));
                 shownCount++;
             }
@@ -261,7 +314,13 @@ public class AdminDashboardActivity extends AppCompatActivity {
 
         if (shownCount == 0) {
             TextView tvEmpty = new TextView(this);
-            tvEmpty.setText("No maintenance requests found in this category.");
+            if ("Completed".equalsIgnoreCase(filter)) {
+                tvEmpty.setText("No completed maintenance history yet.");
+            } else if ("Pending".equalsIgnoreCase(filter)) {
+                tvEmpty.setText("No pending maintenance requests.");
+            } else {
+                tvEmpty.setText("No maintenance requests found in this category.");
+            }
             tvEmpty.setTextColor(ContextCompat.getColor(this, R.color.text_gray));
             tvEmpty.setTextSize(14f);
             tvEmpty.setGravity(Gravity.CENTER);
